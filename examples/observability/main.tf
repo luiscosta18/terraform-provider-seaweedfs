@@ -7,6 +7,8 @@ locals {
   loki_role_name         = "loki-storage"
   loki_retention         = "168h"
   bucket_expiration      = 14
+  # SeaweedFS ARNs use an empty account segment: arn:aws:iam:::role/<name>
+  loki_role_arn = "arn:aws:iam:::role/${local.loki_role_name}"
 }
 
 resource "kubernetes_namespace_v1" "observability" {
@@ -63,17 +65,6 @@ resource "seaweedfs_bucket" "loki" {
     managed_by = "terraform"
     purpose    = "loki-storage"
   }
-}
-
-resource "seaweedfs_bucket_encryption" "loki" {
-  bucket = seaweedfs_bucket.loki.bucket
-  configuration = jsonencode({
-    Rules = [{
-      ApplyServerSideEncryptionByDefault = {
-        SSEAlgorithm = "AES256"
-      }
-    }]
-  })
 }
 
 resource "seaweedfs_bucket_lifecycle_configuration" "loki" {
@@ -366,10 +357,9 @@ resource "helm_release" "loki" {
         retention_period = local.loki_retention
       }
       compactor = {
-        working_directory               = "/var/loki/compactor"
-        retention_enabled               = true
-        delete_request_store            = "s3"
-        delete_request_store_key_prefix = "logs/"
+        working_directory    = "/var/loki/compactor"
+        retention_enabled    = true
+        delete_request_store = "s3"
       }
       storage = {
         type = "s3"
@@ -386,6 +376,7 @@ resource "helm_release" "loki" {
             region             = "us-east-1"
             insecure           = true
             bucket_lookup_type = "path"
+            sts_endpoint       = "http://${local.seaweedfs_s3_host}"
           }
         }
       }
@@ -399,9 +390,8 @@ resource "helm_release" "loki" {
       replicas = 1
       extraEnv = [
         { name = "AWS_REGION", value = "us-east-1" },
-        { name = "AWS_ROLE_ARN", value = "arn:aws:iam::${split(":", seaweedfs_iam_oidc_provider.kubernetes.arn)[4]}:role/${seaweedfs_iam_role.loki.name}" },
+        { name = "AWS_ROLE_ARN", value = local.loki_role_arn },
         { name = "AWS_WEB_IDENTITY_TOKEN_FILE", value = "/var/run/secrets/seaweedfs/token" },
-        { name = "AWS_ENDPOINT_URL_STS", value = "http://${local.seaweedfs_s3_host}" },
       ]
       extraVolumes = [{
         name = "aws-web-identity-token"
@@ -431,7 +421,6 @@ resource "helm_release" "loki" {
   })]
 
   depends_on = [
-    seaweedfs_bucket_encryption.loki,
     seaweedfs_bucket_lifecycle_configuration.loki,
     seaweedfs_iam_role_policy_attachment.loki,
     helm_release.seaweedfs_oidc_gateway,
