@@ -1,42 +1,44 @@
 version: 2
 
-project_name: terraform-provider-seaweedfs
-
 before:
   hooks:
     - go mod tidy
-    - go test ./...
 
 builds:
-  - id: provider
-    main: ./main.go
-    binary: terraform-provider-seaweedfs_v{{ .Version }}
-    env:
+  - env:
       - CGO_ENABLED=0
+    mod_timestamp: '{{ .CommitTimestamp }}'
+    flags:
+      - -trimpath
     ldflags:
-      - -s -w
-      - -X main.version={{ .Version }}
-      - -X main.commit={{ .Commit }}
-      - -X main.date={{ .Date }}
+      - '-s -w -X main.version={{.Version}} -X main.commit={{.Commit}}'
     goos:
+      - freebsd
+      - windows
       - linux
       - darwin
-      - windows
     goarch:
       - amd64
+      - '386'
+      - arm
       - arm64
+    ignore:
+      - goos: darwin
+        goarch: '386'
+      - goos: freebsd
+        goarch: arm
+      - goos: windows
+        goarch: arm
+    binary: '{{ .ProjectName }}_v{{ .Version }}'
 
 archives:
-  - id: provider-archive
-    formats: ["zip"]
-    name_template: "{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+  - formats:
+      - zip
+    name_template: '{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}'
 
 checksum:
-  name_template: "{{ .ProjectName }}_{{ .Version }}_SHA256SUMS"
+  name_template: '{{ .ProjectName }}_{{ .Version }}_SHA256SUMS'
+  algorithm: sha256
 
-release:
-  github:
-    owner: luiscosta18
-    name: terraform-provider-seaweedfs
-  draft: false
-  prerelease: auto
+changelog:
+  disable: true
