@@ -101,53 +101,14 @@ precedence over environment variables.
 
 ## CI and Release
 
-- CI workflow: `.github/workflows/ci.yml`
-- Release workflow: `.github/workflows/release.yml`
+- CI: `.github/workflows/ci.yml` — runs on every push and pull request.
+- Release: `.github/workflows/release.yml` — runs on every push to `main`.
+  Parses conventional commits since the last tag and creates a new `vMAJOR.MINOR.PATCH`
+  tag and GitHub release automatically. No manual tagging required.
+  `GITHUB_TOKEN` is provided automatically by GitHub Actions; no additional secrets are needed.
 - GoReleaser config: `.goreleaser.yml`
-- Install the pre-commit and Conventional Commit hooks with `make hooks`
+- Install pre-commit and Conventional Commit hooks with `make hooks`
   (requires the `pre-commit` CLI).
-- Configure commit signing with your existing GPG secret key:
-
-  ```sh
-  git config --global commit.gpgsign true
-  git config --global user.signingkey <GPG-key-fingerprint>
-  ```
-
-### Required GitHub Secrets for Release
-
-- `GPG_PRIVATE_KEY`: ASCII-armored private key used to sign checksum files.
-- `GPG_PASSPHRASE`: Passphrase for that key.
-- `GITHUB_TOKEN` is provided automatically by GitHub Actions.
-
-### Release
-
-This repository publishes `registry.terraform.io/luiscosta18/seaweedfs`;
-releases are owned by `luiscosta18/terraform-provider-seaweedfs`. Releases use
-SemVer tags (`vMAJOR.MINOR.PATCH`) after the changelog and release changes are
-reviewed and merged.
-
-The release workflow will build archives and publish a GitHub release with checksums and signatures.
-
-## Publish To Terraform Registry
-
-1. Keep repo public and named `terraform-provider-seaweedfs`.
-2. Ensure your provider address matches your namespace:
-  `registry.terraform.io/luiscosta18/seaweedfs`.
-3. Push a semver tag (`v0.1.0`, `v0.1.1`, ...), which triggers the release workflow.
-4. In Terraform Registry, publish/add the provider and link the GitHub repo `luiscosta18/terraform-provider-seaweedfs`.
-5. In Terraform Registry namespace settings, add your public GPG key.
-6. After ingestion, users can install with:
-
-```hcl
-terraform {
-  required_providers {
-    seaweedfs = {
-      source  = "luiscosta18/seaweedfs"
-      version = ">= 0.1.0"
-    }
-  }
-}
-```
 
 ## Local SeaweedFS integration smoke test
 
