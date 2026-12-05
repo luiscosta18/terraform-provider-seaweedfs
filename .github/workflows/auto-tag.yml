@@ -1,0 +1,87 @@
+name: Auto-tag from conventional commits
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: auto-tag-main
+  cancel-in-progress: false
+
+jobs:
+  auto-tag:
+    name: Auto-tag
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Compute and push tag
+        env:
+          GITHUB_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+
+          PREVIOUS_TAG=$(git tag --list '[0-9]*.[0-9]*.[0-9]*' --sort=-version:refname | head -1)
+          if [ -z "$PREVIOUS_TAG" ]; then
+            MAJOR=0; MINOR=0; PATCH=0
+            COMMITS=$(git log --format=%B "$GITHUB_SHA")
+          else
+            if ! [[ "$PREVIOUS_TAG" =~ ^([0-9]+)\.([0-9]+)\.([0-9]+)$ ]]; then
+              echo "::error::Previous tag '$PREVIOUS_TAG' is not a semantic version."
+              exit 1
+            fi
+            MAJOR=${BASH_REMATCH[1]}
+            MINOR=${BASH_REMATCH[2]}
+            PATCH=${BASH_REMATCH[3]}
+            COMMITS=$(git log --format=%B "${PREVIOUS_TAG}..${GITHUB_SHA}")
+          fi
+
+          if [ -z "$COMMITS" ]; then
+            echo "No commits to evaluate."
+            exit 0
+          fi
+
+          RELEASE_LEVEL=0
+          CONVENTIONAL_HEADER='^([a-z][a-z0-9-]*)(\([^)]+\))?(!)?:[[:space:]]'
+          BREAKING_FOOTER='^BREAKING( |-)CHANGE:'
+          while IFS= read -r LINE; do
+            if [[ "$LINE" =~ $CONVENTIONAL_HEADER ]]; then
+              TYPE=${BASH_REMATCH[1]}
+              BANG=${BASH_REMATCH[3]:-}
+              case "$TYPE" in
+                feat) BUMP=2 ;;
+                fix|perf) BUMP=1 ;;
+                *) BUMP=0 ;;
+              esac
+              if [ "$BANG" = "!" ]; then BUMP=3; fi
+              if (( BUMP > RELEASE_LEVEL )); then RELEASE_LEVEL=$BUMP; fi
+            elif [[ "$LINE" =~ $BREAKING_FOOTER ]]; then
+              RELEASE_LEVEL=3
+            fi
+            if (( RELEASE_LEVEL == 3 )); then break; fi
+          done <<< "$COMMITS"
+
+          if (( RELEASE_LEVEL == 0 )); then
+            echo "No releasable conventional commits found."
+            exit 0
+          fi
+
+          if (( RELEASE_LEVEL == 3 )); then
+            MAJOR=$((MAJOR + 1)); MINOR=0; PATCH=0
+          elif (( RELEASE_LEVEL == 2 )); then
+            MINOR=$((MINOR + 1)); PATCH=0
+          else
+            PATCH=$((PATCH + 1))
+          fi
+          TAG="${MAJOR}.${MINOR}.${PATCH}"
+
+          echo "Creating tag $TAG"
+          git tag "$TAG" "$GITHUB_SHA"
+          git push origin "$TAG"
