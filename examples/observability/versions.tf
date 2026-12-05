@@ -4,7 +4,7 @@ terraform {
   required_providers {
     seaweedfs = {
       source  = "luiscosta18/seaweedfs"
-      version = ">= 0.1.0"
+      version = ">= 0.2.0"
     }
     helm = {
       source  = "hashicorp/helm"

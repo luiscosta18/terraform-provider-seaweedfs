@@ -40,3 +40,11 @@ provider "registry.terraform.io/hashicorp/kubernetes" {
     "zh:faf23e45f0090eef8ba28a8aac7ec5d4fdf11a36c40a8d286304567d71c1e7db",
   ]
 }
+
+provider "registry.terraform.io/luiscosta18/seaweedfs" {
+  version     = "0.2.0"
+  constraints = ">= 0.2.0"
+  hashes = [
+    "h1:7uOPRCM7/SeanLuauzzzKmpSfFBLdX5cRSMJcTbNJQ4=",
+  ]
+}

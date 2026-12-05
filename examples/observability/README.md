@@ -10,7 +10,7 @@ The `loki` bucket is dedicated to this stack. Loki's S3 client performs a bucket
 
 ## Apply
 
-Prerequisites: Terraform 1.17.3, the provider dev override at `/tmp/seaweedfs-provider-test/terraformrc`, Helm/Kubernetes provider access to the `seaweedfs-podman-smoke` context, and the existing SeaweedFS S3 Secret in namespace `seaweedfs-provider-test`. The default Kubernetes OIDC CA thumbprint is for this Minikube profile; recalculate it if the cluster is recreated:
+Prerequisites: Terraform ≥ 1.17.0, a filesystem mirror for `luiscosta18/seaweedfs` v0.2.0 at `/tmp/seaweedfs-provider-test/terraformrc` (see below), Helm/Kubernetes provider access to the `seaweedfs-podman-smoke` context, and the existing SeaweedFS S3 Secret in namespace `seaweedfs-provider-test`. The default Kubernetes OIDC CA thumbprint is for this Minikube profile; recalculate it if the cluster is recreated:
 
 ```sh
 kubectl -n observability get configmap kube-root-ca.crt \
@@ -19,6 +19,28 @@ kubectl -n observability get configmap kube-root-ca.crt \
 ```
 
 Set the resulting value in `TF_VAR_kubernetes_oidc_thumbprint` when using a different cluster.
+
+The provider is not yet published to the Terraform registry. Set up a filesystem mirror from the GitHub release before running `terraform init`:
+
+```sh
+mkdir -p /tmp/seaweedfs-provider-test/mirror/registry.terraform.io/luiscosta18/seaweedfs/0.2.0
+
+curl -fsSL \
+  https://github.com/luiscosta18/terraform-provider-seaweedfs/releases/download/v0.2.0/terraform-provider-seaweedfs_0.2.0_linux_amd64.zip \
+  -o /tmp/seaweedfs-provider-test/mirror/registry.terraform.io/luiscosta18/seaweedfs/0.2.0/linux_amd64.zip
+
+cat > /tmp/seaweedfs-provider-test/terraformrc <<'EOF'
+provider_installation {
+  filesystem_mirror {
+    path    = "/tmp/seaweedfs-provider-test/mirror"
+    include = ["registry.terraform.io/luiscosta18/seaweedfs"]
+  }
+  direct {
+    exclude = ["registry.terraform.io/luiscosta18/seaweedfs"]
+  }
+}
+EOF
+```
 
 In one terminal, forward the SeaweedFS S3 service to the host:
 
