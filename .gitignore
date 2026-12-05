@@ -1,0 +1,10 @@
+terraform-provider-seaweedfs
+bin/
+dist/
+.terraform/
+*.tfstate
+*.tfstate.*
+crash.log
+crash.*.log
+coverage.out
+.cache/
