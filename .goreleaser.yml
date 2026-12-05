@@ -41,4 +41,23 @@ checksum:
   algorithm: sha256
 
 changelog:
-  disable: true
+  use: github
+  groups:
+    - title: Features
+      regexp: '^feat'
+      order: 0
+    - title: Bug Fixes
+      regexp: '^fix|^perf'
+      order: 1
+    - title: Dependencies
+      regexp: '^build\(deps\)'
+      order: 2
+    - title: Other
+      order: 999
+  filters:
+    exclude:
+      - '^chore'
+      - '^docs'
+      - '^ci'
+      - Merge pull request
+      - Merge branch
