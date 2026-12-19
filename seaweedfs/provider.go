@@ -16,6 +16,7 @@ import (
 
 var _ provider.Provider = &seaweedfsProvider{}
 
+// NewProvider returns the SeaweedFS Terraform provider.
 func NewProvider() provider.Provider {
 	return &seaweedfsProvider{}
 }
