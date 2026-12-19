@@ -30,6 +30,7 @@ type iamGroupResourceModel struct {
 	Name types.String `tfsdk:"name"`
 }
 
+// NewIAMGroupResource returns the corresponding Terraform resource.
 func NewIAMGroupResource() resource.Resource {
 	return &iamGroupResource{}
 }
@@ -157,6 +158,7 @@ type iamGroupMembershipResourceModel struct {
 	Users     types.Set    `tfsdk:"users"`
 }
 
+// NewIAMGroupMembershipResource returns the corresponding Terraform resource.
 func NewIAMGroupMembershipResource() resource.Resource {
 	return &iamGroupMembershipResource{}
 }

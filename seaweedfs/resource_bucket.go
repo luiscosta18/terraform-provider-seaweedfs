@@ -19,6 +19,7 @@ var (
 	_ resource.ResourceWithImportState = &bucketResource{}
 )
 
+// NewBucketResource returns the corresponding Terraform resource.
 func NewBucketResource() resource.Resource {
 	return &bucketResource{}
 }

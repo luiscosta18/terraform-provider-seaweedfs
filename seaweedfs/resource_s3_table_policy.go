@@ -44,10 +44,12 @@ var (
 	_ resource.ResourceWithImportState = &s3TablePolicyResource{}
 )
 
+// NewS3TableBucketPolicyResource returns the corresponding Terraform resource.
 func NewS3TableBucketPolicyResource() resource.Resource {
 	return &s3TablePolicyResource{ops: s3TablePolicyOperations{suffix: "table_bucket_policy"}}
 }
 
+// NewS3TablePolicyResource returns the corresponding Terraform resource.
 func NewS3TablePolicyResource() resource.Resource {
 	return &s3TablePolicyResource{ops: s3TablePolicyOperations{suffix: "table_policy", table: true}}
 }

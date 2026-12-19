@@ -37,6 +37,7 @@ type s3TableBucketResourceModel struct {
 	Tags           types.Map    `tfsdk:"tags"`
 }
 
+// NewS3TableBucketResource returns the corresponding Terraform resource.
 func NewS3TableBucketResource() resource.Resource {
 	return &s3TableBucketResource{}
 }
@@ -270,6 +271,7 @@ type s3TableNamespaceResourceModel struct {
 	CreatedAt      types.String `tfsdk:"created_at"`
 }
 
+// NewS3TableNamespaceResource returns the corresponding Terraform resource.
 func NewS3TableNamespaceResource() resource.Resource {
 	return &s3TableNamespaceResource{}
 }
@@ -429,6 +431,7 @@ type s3TableResourceModel struct {
 	Tags             types.Map    `tfsdk:"tags"`
 }
 
+// NewS3TableResource returns the corresponding Terraform resource.
 func NewS3TableResource() resource.Resource {
 	return &s3TableResource{}
 }

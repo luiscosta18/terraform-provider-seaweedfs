@@ -1,3 +1,4 @@
+// Package seaweedfs implements the Terraform provider for SeaweedFS.
 package seaweedfs
 
 import (

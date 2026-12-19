@@ -31,6 +31,7 @@ type iamGroupPolicyResourceModel struct {
 	Policy    types.String `tfsdk:"policy"`
 }
 
+// NewIAMGroupPolicyResource returns the corresponding Terraform resource.
 func NewIAMGroupPolicyResource() resource.Resource {
 	return &iamGroupPolicyResource{}
 }

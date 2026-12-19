@@ -46,10 +46,12 @@ var (
 	_ resource.ResourceWithImportState = &s3TableMaintenanceResource{}
 )
 
+// NewS3TableBucketMaintenanceConfigurationResource returns the corresponding Terraform resource.
 func NewS3TableBucketMaintenanceConfigurationResource() resource.Resource {
 	return &s3TableMaintenanceResource{}
 }
 
+// NewS3TableMaintenanceConfigurationResource returns the corresponding Terraform resource.
 func NewS3TableMaintenanceConfigurationResource() resource.Resource {
 	return &s3TableMaintenanceResource{table: true}
 }
