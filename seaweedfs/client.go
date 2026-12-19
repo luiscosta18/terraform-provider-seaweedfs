@@ -1,3 +1,4 @@
+// Package seaweedfs implements the Terraform provider for SeaweedFS.
 package seaweedfs
 
 import (
@@ -17,7 +18,7 @@ import (
 	"time"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
-	"github.com/aws/aws-sdk-go-v2/aws/signer/v4"
+	v4 "github.com/aws/aws-sdk-go-v2/aws/signer/v4"
 	"github.com/aws/aws-sdk-go-v2/credentials"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
 	s3types "github.com/aws/aws-sdk-go-v2/service/s3/types"
@@ -172,7 +173,7 @@ func (c *iamClient) CreateUser(ctx context.Context, userName string, path string
 		return getUserResponse{}, err
 	}
 
-	return getUserResponse{User: out.User}, nil
+	return getUserResponse(out), nil
 }
 
 func (c *iamClient) GetUser(ctx context.Context, userName string) (getUserResponse, error) {
@@ -401,7 +402,9 @@ func (c *iamClient) doSignedRequest(
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer func() {
+		_ = resp.Body.Close()
+	}()
 
 	data, err := io.ReadAll(resp.Body)
 	if err != nil {

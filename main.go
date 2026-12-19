@@ -1,3 +1,4 @@
+// Package main provides the Terraform provider executable.
 package main
 
 import (
@@ -10,12 +11,6 @@ import (
 )
 
 //go:generate go run github.com/hashicorp/terraform-plugin-docs/cmd/tfplugindocs@v0.25.0 generate --provider-name seaweedfs
-
-var (
-	version = "dev"
-	commit  = "none"
-	date    = "unknown"
-)
 
 func main() {
 	var debug bool

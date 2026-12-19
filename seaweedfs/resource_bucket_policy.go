@@ -33,6 +33,7 @@ type bucketPolicyResourceModel struct {
 	Policy types.String `tfsdk:"policy"`
 }
 
+// NewBucketPolicyResource returns the corresponding Terraform resource.
 func NewBucketPolicyResource() resource.Resource {
 	return &bucketPolicyResource{}
 }

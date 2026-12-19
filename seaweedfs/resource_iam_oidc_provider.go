@@ -33,6 +33,7 @@ type iamOIDCProviderResourceModel struct {
 	Thumbprints types.Set    `tfsdk:"thumbprints"`
 }
 
+// NewIAMOIDCProviderResource returns the corresponding Terraform resource.
 func NewIAMOIDCProviderResource() resource.Resource {
 	return &iamOIDCProviderResource{}
 }

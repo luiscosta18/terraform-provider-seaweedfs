@@ -48,6 +48,7 @@ var (
 	_ resource.ResourceWithImportState = &bucketConfigurationResource{}
 )
 
+// NewBucketCORSConfigurationResource returns the corresponding Terraform resource.
 func NewBucketCORSConfigurationResource() resource.Resource {
 	return newBucketConfigurationResource(bucketConfigurationOperations{
 		suffix:      "bucket_cors_configuration",
@@ -59,6 +60,7 @@ func NewBucketCORSConfigurationResource() resource.Resource {
 	})
 }
 
+// NewBucketLifecycleConfigurationResource returns the corresponding Terraform resource.
 func NewBucketLifecycleConfigurationResource() resource.Resource {
 	return newBucketConfigurationResource(bucketConfigurationOperations{
 		suffix:      "bucket_lifecycle_configuration",
@@ -70,6 +72,7 @@ func NewBucketLifecycleConfigurationResource() resource.Resource {
 	})
 }
 
+// NewBucketVersioningResource returns the corresponding Terraform resource.
 func NewBucketVersioningResource() resource.Resource {
 	return newBucketConfigurationResource(bucketConfigurationOperations{
 		suffix:      "bucket_versioning",
@@ -81,6 +84,7 @@ func NewBucketVersioningResource() resource.Resource {
 	})
 }
 
+// NewBucketEncryptionResource returns the corresponding Terraform resource.
 func NewBucketEncryptionResource() resource.Resource {
 	return newBucketConfigurationResource(bucketConfigurationOperations{
 		suffix:      "bucket_encryption",
@@ -92,6 +96,7 @@ func NewBucketEncryptionResource() resource.Resource {
 	})
 }
 
+// NewBucketPublicAccessBlockResource returns the corresponding Terraform resource.
 func NewBucketPublicAccessBlockResource() resource.Resource {
 	return newBucketConfigurationResource(bucketConfigurationOperations{
 		suffix:      "bucket_public_access_block",
@@ -103,6 +108,7 @@ func NewBucketPublicAccessBlockResource() resource.Resource {
 	})
 }
 
+// NewBucketOwnershipControlsResource returns the corresponding Terraform resource.
 func NewBucketOwnershipControlsResource() resource.Resource {
 	return newBucketConfigurationResource(bucketConfigurationOperations{
 		suffix:      "bucket_ownership_controls",
@@ -114,6 +120,7 @@ func NewBucketOwnershipControlsResource() resource.Resource {
 	})
 }
 
+// NewBucketRequestPaymentResource returns the corresponding Terraform resource.
 func NewBucketRequestPaymentResource() resource.Resource {
 	return newBucketConfigurationResource(bucketConfigurationOperations{
 		suffix:      "bucket_request_payment",

@@ -37,6 +37,7 @@ type iamServiceAccountResourceModel struct {
 	SecretAccessKey  types.String `tfsdk:"secret_key"`
 }
 
+// NewIAMServiceAccountResource returns the corresponding Terraform resource.
 func NewIAMServiceAccountResource() resource.Resource {
 	return &iamServiceAccountResource{}
 }

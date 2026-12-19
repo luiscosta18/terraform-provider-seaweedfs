@@ -43,18 +43,21 @@ var (
 	_ resource.ResourceWithImportState = &iamPolicyAttachmentResource{}
 )
 
+// NewIAMUserPolicyAttachmentResource returns the corresponding Terraform resource.
 func NewIAMUserPolicyAttachmentResource() resource.Resource {
 	return newIAMPolicyAttachmentResource(iamPolicyAttachmentOperations{
 		suffix: "iam_user_policy_attachment", principalType: "user", principalAttr: "user_name",
 	})
 }
 
+// NewIAMGroupPolicyAttachmentResource returns the corresponding Terraform resource.
 func NewIAMGroupPolicyAttachmentResource() resource.Resource {
 	return newIAMPolicyAttachmentResource(iamPolicyAttachmentOperations{
 		suffix: "iam_group_policy_attachment", principalType: "group", principalAttr: "group_name",
 	})
 }
 
+// NewIAMRolePolicyAttachmentResource returns the corresponding Terraform resource.
 func NewIAMRolePolicyAttachmentResource() resource.Resource {
 	return newIAMPolicyAttachmentResource(iamPolicyAttachmentOperations{
 		suffix: "iam_role_policy_attachment", principalType: "role", principalAttr: "role_name",
