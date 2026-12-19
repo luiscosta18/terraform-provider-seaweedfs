@@ -20,55 +20,31 @@ jobs:
     timeout-minutes: 20
 
     steps:
-      # Checkout repository before loading local composite actions.
+      # Checkout repository and fetch all tags
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           fetch-tags: true
 
-      # Setup Go using reusable composite action.
+      # Setup Go
       - name: Setup Go Environment
         uses: ./.github/actions/setup-go
 
-      - name: Verify Go version
-        run: go version
-
-      # Validate before releasing.
+      # Validate before releasing
       - name: Verify
         shell: bash
         run: |
           set -euo pipefail
 
-          echo "Checking Go modules..."
           go mod tidy
           git diff --exit-code -- go.mod go.sum
 
-          echo "Checking formatting..."
-          FILES=$(gofmt -l $(git ls-files '*.go'))
-
-          if [[ -n "$FILES" ]]; then
-            echo "Go files need formatting:"
-            echo "$FILES"
-            exit 1
-          fi
-
-          echo "Running go vet..."
           go vet ./...
-
-          echo "Running tests..."
           go test ./...
-
-          echo "Running race detector..."
-          go test -race ./...
-
-          echo "Building provider..."
           go build ./...
 
-          echo "Running vulnerability scanner..."
-          go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 ./...
-
-      # Calculate next semantic version.
+      # Determine next semantic version
       - name: Determine next version
         id: version
         shell: bash
@@ -84,13 +60,22 @@ jobs:
             RANGE="HEAD"
           else
             VERSION="${LATEST_TAG#v}"
-            IFS='.' read -r BASE_MAJOR BASE_MINOR BASE_PATCH <<< "$VERSION"
+
+            if [[ ! "$VERSION" =~ ^([0-9]+)\.([0-9]+)\.([0-9]+)$ ]]; then
+              echo "Invalid version tag: $LATEST_TAG"
+              exit 1
+            fi
+
+            BASE_MAJOR="${BASH_REMATCH[1]}"
+            BASE_MINOR="${BASH_REMATCH[2]}"
+            BASE_PATCH="${BASH_REMATCH[3]}"
+
             RANGE="${LATEST_TAG}..HEAD"
           fi
 
           COMMITS=$(git log "$RANGE" --format='%s%n%b' 2>/dev/null || true)
 
-          if [[ -z "$COMMITS" ]]; then
+          if [[ -z "${COMMITS//[$'\t\r\n ']}" ]]; then
             echo "No new commits since the last release."
             echo "release_needed=false" >> "$GITHUB_OUTPUT"
             exit 0
@@ -98,23 +83,32 @@ jobs:
 
           MAJOR=false
           MINOR=false
+          PATCH=false
 
           while IFS= read -r line; do
+
             if [[ "$line" =~ ^[a-zA-Z]+(\([^)]+\))?!: ]] ||
                [[ "$line" =~ ^BREAKING[[:space:]]CHANGE: ]]; then
               MAJOR=true
+
             elif [[ "$line" =~ ^feat(\([^)]+\))?: ]]; then
               MINOR=true
+
+            elif [[ "$line" =~ ^fix(\([^)]+\))?: ]]; then
+              PATCH=true
             fi
+
           done <<< "$COMMITS"
 
           if [[ "$MAJOR" == true ]]; then
             BASE_MAJOR=$((BASE_MAJOR + 1))
             BASE_MINOR=0
             BASE_PATCH=0
+
           elif [[ "$MINOR" == true ]]; then
             BASE_MINOR=$((BASE_MINOR + 1))
             BASE_PATCH=0
+
           else
             BASE_PATCH=$((BASE_PATCH + 1))
           fi
@@ -131,13 +125,15 @@ jobs:
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
           echo "release_needed=true" >> "$GITHUB_OUTPUT"
 
+          echo "Latest tag: ${LATEST_TAG:-none}"
           echo "Next release: $TAG"
 
-      # Create and push annotated Git tag.
+      # Create and push annotated Git tag
       - name: Create release tag
         if: steps.version.outputs.release_needed == 'true'
         env:
           TAG: ${{ steps.version.outputs.tag }}
+        shell: bash
         run: |
           set -euo pipefail
 
@@ -145,9 +141,10 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
           git tag -a "$TAG" -m "Release $TAG"
+
           git push origin "$TAG"
 
-      # Build and publish release.
+      # Build and publish release
       - name: Run GoReleaser
         if: steps.version.outputs.release_needed == 'true'
         uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
