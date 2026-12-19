@@ -20,21 +20,41 @@ jobs:
     timeout-minutes: 20
 
     steps:
-      # Checkout and Go setup (reusable composite action)
-      - name: Setup Go Environment
-        uses: ./.github/actions/setup-go
+      # Always checkout before using local composite actions.
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          fetch-tags: true
 
-      # Validate before releasing
+      # Reusable Go setup.
+      - name: Setup Go Environment
+        uses: ./.github/actions/setup-go
+
+      - name: Verify Go version
+        run: go version
+
+      # Validate before releasing.
       - name: Verify
+        shell: bash
         run: |
-          go mod tidy
-          git diff --exit-code
-          go vet ./...
-          go test ./...
+          set -euo pipefail
 
-      # Calculate next semantic version
+          go mod tidy
+          git diff --exit-code -- go.mod go.sum
+
+          gofmt -l $(git ls-files '*.go') | tee /tmp/gofmt-files
+
+          if [[ -s /tmp/gofmt-files ]]; then
+            echo "Go files need formatting."
+            exit 1
+          fi
+
+          go vet ./...
+          go test -race ./...
+          go build ./...
+
+      # Calculate next semantic version.
       - name: Determine next version
         id: version
         shell: bash
@@ -54,11 +74,6 @@ jobs:
             IFS='.' read -r BASE_MAJOR BASE_MINOR BASE_PATCH <<< "$VERSION"
 
             RANGE="${LATEST_TAG}..HEAD"
-          fi
-
-          if ! git rev-list -n 1 HEAD >/dev/null 2>&1; then
-            echo "No commits found."
-            exit 1
           fi
 
           COMMITS=$(git log "$RANGE" --format='%s%n%b' 2>/dev/null || true)
@@ -101,7 +116,7 @@ jobs:
 
           echo "Next release: $TAG"
 
-      # Create and push annotated Git tag
+      # Create and push annotated Git tag.
       - name: Create release tag
         if: steps.version.outputs.release_needed == 'true'
         env:
@@ -115,7 +130,7 @@ jobs:
           git tag -a "$TAG" -m "Release $TAG"
           git push origin "$TAG"
 
-      # Build and publish release
+      # Build and publish release.
       - name: Run GoReleaser
         if: steps.version.outputs.release_needed == 'true'
         uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
