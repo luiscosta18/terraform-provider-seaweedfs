@@ -19,6 +19,7 @@ var (
 	_ resource.ResourceWithImportState = &iamUserPolicyResource{}
 )
 
+// NewIAMUserPolicyResource returns the corresponding Terraform resource.
 func NewIAMUserPolicyResource() resource.Resource {
 	return &iamUserPolicyResource{}
 }

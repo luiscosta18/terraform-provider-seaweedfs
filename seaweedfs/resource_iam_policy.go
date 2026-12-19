@@ -31,6 +31,7 @@ type iamPolicyResourceModel struct {
 	Policy types.String `tfsdk:"policy"`
 }
 
+// NewIAMPolicyResource returns the IAM policy resource.
 func NewIAMPolicyResource() resource.Resource {
 	return &iamPolicyResource{}
 }
@@ -196,8 +197,10 @@ func (r *iamPolicyResource) Delete(ctx context.Context, req resource.DeleteReque
 
 func (r *iamPolicyResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
 	id := req.ID
-	name := id
+
+	var name string
 	arn := id
+
 	if strings.HasPrefix(id, "arn:") {
 		var err error
 		name, err = iamPolicyNameFromARN(id)
@@ -212,8 +215,10 @@ func (r *iamPolicyResource) ImportState(ctx context.Context, req resource.Import
 			resp.Diagnostics.AddError("Invalid import ID", err.Error())
 			return
 		}
+
 		arn = iamPolicyARN(name)
 	}
+
 	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("id"), arn)...)
 	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("arn"), arn)...)
 	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("name"), name)...)

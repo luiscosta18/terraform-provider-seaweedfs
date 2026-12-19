@@ -19,6 +19,7 @@ var (
 	_ resource.ResourceWithImportState = &iamAccessKeyResource{}
 )
 
+// NewIAMAccessKeyResource returns the corresponding Terraform resource.
 func NewIAMAccessKeyResource() resource.Resource {
 	return &iamAccessKeyResource{}
 }

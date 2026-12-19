@@ -33,6 +33,7 @@ type iamRoleResourceModel struct {
 	MaxSessionDuration types.Int64  `tfsdk:"max_session_duration"`
 }
 
+// NewIAMRoleResource returns the corresponding Terraform resource.
 func NewIAMRoleResource() resource.Resource {
 	return &iamRoleResource{}
 }

@@ -40,6 +40,7 @@ type bucketQuotaConfiguration struct {
 	QuotaEnabled bool   `json:"quota_enabled"`
 }
 
+// NewBucketQuotaResource returns the corresponding Terraform resource.
 func NewBucketQuotaResource() resource.Resource {
 	return &bucketQuotaResource{}
 }

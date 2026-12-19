@@ -19,6 +19,7 @@ var (
 	_ resource.ResourceWithImportState = &iamUserResource{}
 )
 
+// NewIAMUserResource returns the corresponding Terraform resource.
 func NewIAMUserResource() resource.Resource {
 	return &iamUserResource{}
 }

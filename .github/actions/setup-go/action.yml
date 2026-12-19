@@ -1,0 +1,17 @@
+name: Setup Go Environment
+description: Configure Go using the version specified in go.mod
+
+inputs:
+  go-version-file:
+    description: Go version file
+    required: false
+    default: go.mod
+
+runs:
+  using: composite
+  steps:
+    - name: Setup Go
+      uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+      with:
+        go-version-file: ${{ inputs.go-version-file }}
+        cache: true
