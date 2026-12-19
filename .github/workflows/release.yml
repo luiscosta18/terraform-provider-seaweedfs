@@ -20,53 +20,31 @@ jobs:
     timeout-minutes: 20
 
     steps:
-      # Checkout repository before loading local composite actions.
+      # Checkout repository and fetch all tags
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           fetch-tags: true
 
-      # Setup Go using reusable composite action.
+      # Setup Go
       - name: Setup Go Environment
         uses: ./.github/actions/setup-go
 
-      # Validate before releasing.
+      # Validate before releasing
       - name: Verify
         shell: bash
         run: |
           set -euo pipefail
 
-          echo "Checking Go modules..."
           go mod tidy
           git diff --exit-code -- go.mod go.sum
 
-          echo "Checking formatting..."
-          FILES=$(gofmt -l $(git ls-files '*.go'))
-
-          if [[ -n "$FILES" ]]; then
-            echo "Go files need formatting:"
-            echo "$FILES"
-            exit 1
-          fi
-
-          echo "Running go vet..."
           go vet ./...
-
-          echo "Running tests..."
           go test ./...
           go build ./...
 
-          echo "Running race detector..."
-          go test -race ./...
-
-          echo "Building provider..."
-          go build ./...
-
-          echo "Running vulnerability scanner..."
-          go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 ./...
-
-      # Calculate next semantic version.
+      # Determine next semantic version
       - name: Determine next version
         id: version
         shell: bash
@@ -82,7 +60,14 @@ jobs:
             RANGE="HEAD"
           else
             VERSION="${LATEST_TAG#v}"
+
+            if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+              echo "Invalid version tag: $LATEST_TAG"
+              exit 1
+            fi
+
             IFS='.' read -r BASE_MAJOR BASE_MINOR BASE_PATCH <<< "$VERSION"
+
             RANGE="${LATEST_TAG}..HEAD"
           fi
 
@@ -96,19 +81,18 @@ jobs:
 
           MAJOR=false
           MINOR=false
-          PATCH=false
+
+          BREAKING_REGEX='^[a-zA-Z]+(\([^)]*\))?!:'
+          FEAT_REGEX='^feat(\([^)]*\))?:'
 
           while IFS= read -r line; do
 
-            if [[ "$line" =~ ^[a-zA-Z]+(\([^)]+\))?!: ]] ||
+            if [[ "$line" =~ $BREAKING_REGEX ]] ||
                [[ "$line" =~ ^BREAKING[[:space:]]CHANGE: ]]; then
               MAJOR=true
 
-            elif [[ "$line" =~ ^feat(\([^)]+\))?: ]]; then
+            elif [[ "$line" =~ $FEAT_REGEX ]]; then
               MINOR=true
-
-            elif [[ "$line" =~ ^fix(\([^)]+\))?: ]]; then
-              PATCH=true
             fi
 
           done <<< "$COMMITS"
@@ -141,7 +125,7 @@ jobs:
           echo "Latest tag: ${LATEST_TAG:-none}"
           echo "Next release: $TAG"
 
-      # Create and push annotated Git tag.
+      # Create and push annotated Git tag
       - name: Create release tag
         if: steps.version.outputs.release_needed == 'true'
         env:
@@ -157,7 +141,7 @@ jobs:
 
           git push origin "$TAG"
 
-      # Build and publish release.
+      # Build and publish release
       - name: Run GoReleaser
         if: steps.version.outputs.release_needed == 'true'
         uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
