@@ -73,7 +73,7 @@ jobs:
 
           COMMITS=$(git log "$RANGE" --format='%s%n%b' 2>/dev/null || true)
 
-          if [[ -z "${COMMITS//[$'\t\r\n ']}" ]]; then
+          if [[ -z "$COMMITS" ]]; then
             echo "No new commits since the last release."
             echo "release_needed=false" >> "$GITHUB_OUTPUT"
             exit 0
@@ -81,19 +81,42 @@ jobs:
 
           MAJOR=false
           MINOR=false
-
-          BREAKING_REGEX='^[a-zA-Z]+(\([^)]*\))?!:'
-          FEAT_REGEX='^feat(\([^)]*\))?:'
+          PATCH=false
 
           while IFS= read -r line; do
 
-            if [[ "$line" =~ $BREAKING_REGEX ]] ||
-               [[ "$line" =~ ^BREAKING[[:space:]]CHANGE: ]]; then
+            # Breaking changes
+            if [[ "$line" == *"BREAKING CHANGE:"* ]]; then
               MAJOR=true
-
-            elif [[ "$line" =~ $FEAT_REGEX ]]; then
-              MINOR=true
+              continue
             fi
+
+            HEADER="${line%%:*}"
+
+            if [[ "$line" == *": "* ]]; then
+              HEADER="${line%%:*}"
+            else
+              continue
+            fi
+
+            # Remove optional scope
+            TYPE="${HEADER%%(*}"
+            TYPE="${TYPE%!}"
+
+            # Detect breaking change marker
+            if [[ "$HEADER" == *"!" ]]; then
+              MAJOR=true
+              continue
+            fi
+
+            case "$TYPE" in
+              feat)
+                MINOR=true
+                ;;
+              fix)
+                PATCH=true
+                ;;
+            esac
 
           done <<< "$COMMITS"
 
@@ -106,47 +129,16 @@ jobs:
             BASE_MINOR=$((BASE_MINOR + 1))
             BASE_PATCH=0
 
-          else
+          elif [[ "$PATCH" == true ]]; then
             BASE_PATCH=$((BASE_PATCH + 1))
+
+          else
+            echo "No releasable commits found."
+            echo "release_needed=false" >> "$GITHUB_OUTPUT"
+            exit 0
           fi
 
           VERSION="${BASE_MAJOR}.${BASE_MINOR}.${BASE_PATCH}"
           TAG="v${VERSION}"
 
-          if git rev-parse "$TAG" >/dev/null 2>&1; then
-            echo "Tag $TAG already exists."
-            exit 1
-          fi
-
-          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
-          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
-          echo "release_needed=true" >> "$GITHUB_OUTPUT"
-
-          echo "Latest tag: ${LATEST_TAG:-none}"
-          echo "Next release: $TAG"
-
-      # Create and push annotated Git tag
-      - name: Create release tag
-        if: steps.version.outputs.release_needed == 'true'
-        env:
-          TAG: ${{ steps.version.outputs.tag }}
-        shell: bash
-        run: |
-          set -euo pipefail
-
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-
-          git tag -a "$TAG" -m "Release $TAG"
-
-          git push origin "$TAG"
-
-      # Build and publish release
-      - name: Run GoReleaser
-        if: steps.version.outputs.release_needed == 'true'
-        uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
-        with:
-          version: "~> v2"
-          args: release --clean
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          if git rev-parse "$TAG"
