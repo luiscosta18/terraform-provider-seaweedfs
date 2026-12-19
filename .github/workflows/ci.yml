@@ -24,11 +24,34 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
+      - name: Verify reusable action exists
+        shell: bash
+        run: |
+          echo "Branch: $GITHUB_REF"
+          echo "Commit: $GITHUB_SHA"
+          echo "Workspace: $GITHUB_WORKSPACE"
+
+          git ls-tree -r HEAD .github/actions/
+
+          ls -la .github/actions/setup-go/
+
+          test -f .github/actions/setup-go/action.yml
+
       - name: Setup Go Environment
         uses: ./.github/actions/setup-go
 
       - name: Verify Go version
         run: go version
+
+      # Keep all your remaining existing steps here:
+      # Check formatting
+      # Check dependencies
+      # Run go vet
+      # Run tests
+      # Run race detector
+      # Build provider
+      # Security scan
+
 
       - name: Check formatting
         shell: bash
