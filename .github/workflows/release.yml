@@ -20,22 +20,55 @@ jobs:
     timeout-minutes: 20
 
     steps:
-      # Checkout and Go setup (reusable composite action)
-      - name: Setup Go Environment
-        uses: ./.github/actions/setup-go
+      # Checkout repository before loading local composite actions.
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           fetch-tags: true
 
-      # Validate before releasing
+      # Setup Go using reusable composite action.
+      - name: Setup Go Environment
+        uses: ./.github/actions/setup-go
+
+      - name: Verify Go version
+        run: go version
+
+      # Validate before releasing.
       - name: Verify
+        shell: bash
         run: |
+          set -euo pipefail
+
+          echo "Checking Go modules..."
           go mod tidy
-          git diff --exit-code
+          git diff --exit-code -- go.mod go.sum
+
+          echo "Checking formatting..."
+          FILES=$(gofmt -l $(git ls-files '*.go'))
+
+          if [[ -n "$FILES" ]]; then
+            echo "Go files need formatting:"
+            echo "$FILES"
+            exit 1
+          fi
+
+          echo "Running go vet..."
           go vet ./...
+
+          echo "Running tests..."
           go test ./...
 
-      # Calculate next semantic version
+          echo "Running race detector..."
+          go test -race ./...
+
+          echo "Building provider..."
+          go build ./...
+
+          echo "Running vulnerability scanner..."
+          go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 ./...
+
+      # Calculate next semantic version.
       - name: Determine next version
         id: version
         shell: bash
@@ -51,15 +84,8 @@ jobs:
             RANGE="HEAD"
           else
             VERSION="${LATEST_TAG#v}"
-
             IFS='.' read -r BASE_MAJOR BASE_MINOR BASE_PATCH <<< "$VERSION"
-
             RANGE="${LATEST_TAG}..HEAD"
-          fi
-
-          if ! git rev-list -n 1 HEAD >/dev/null 2>&1; then
-            echo "No commits found."
-            exit 1
           fi
 
           COMMITS=$(git log "$RANGE" --format='%s%n%b' 2>/dev/null || true)
@@ -96,13 +122,18 @@ jobs:
           VERSION="${BASE_MAJOR}.${BASE_MINOR}.${BASE_PATCH}"
           TAG="v${VERSION}"
 
+          if git rev-parse "$TAG" >/dev/null 2>&1; then
+            echo "Tag $TAG already exists."
+            exit 1
+          fi
+
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
           echo "release_needed=true" >> "$GITHUB_OUTPUT"
 
           echo "Next release: $TAG"
 
-      # Create and push annotated Git tag
+      # Create and push annotated Git tag.
       - name: Create release tag
         if: steps.version.outputs.release_needed == 'true'
         env:
@@ -116,7 +147,7 @@ jobs:
           git tag -a "$TAG" -m "Release $TAG"
           git push origin "$TAG"
 
-      # Build and publish release
+      # Build and publish release.
       - name: Run GoReleaser
         if: steps.version.outputs.release_needed == 'true'
         uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
