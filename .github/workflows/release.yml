@@ -25,6 +25,7 @@ jobs:
         uses: ./.github/actions/setup-go
         with:
           fetch-depth: 0
+          fetch-tags: true
 
       # Validate before releasing
       - name: Verify
