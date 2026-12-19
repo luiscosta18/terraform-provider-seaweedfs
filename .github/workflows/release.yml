@@ -141,4 +141,40 @@ jobs:
           VERSION="${BASE_MAJOR}.${BASE_MINOR}.${BASE_PATCH}"
           TAG="v${VERSION}"
 
-          if git rev-parse "$TAG"
+          if git rev-parse "$TAG" >/dev/null 2>&1; then
+            echo "Tag $TAG already exists."
+            exit 1
+          fi
+
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "release_needed=true" >> "$GITHUB_OUTPUT"
+
+          echo "Latest tag: ${LATEST_TAG:-none}"
+          echo "Next release: $TAG"
+
+      # Create and push annotated Git tag
+      - name: Create release tag
+        if: steps.version.outputs.release_needed == 'true'
+        env:
+          TAG: ${{ steps.version.outputs.tag }}
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git tag -a "$TAG" -m "Release $TAG"
+
+          git push origin "$TAG"
+
+      # Build and publish release
+      - name: Run GoReleaser
+        if: steps.version.outputs.release_needed == 'true'
+        uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
+        with:
+          version: "~> v2"
+          args: release --clean
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
