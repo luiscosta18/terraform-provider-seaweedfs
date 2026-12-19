@@ -2,105 +2,125 @@ name: Release
 
 on:
   push:
-    branches: [main]
+    branches:
+      - main
+  workflow_dispatch:
 
 permissions:
   contents: write
 
 concurrency:
-  group: release-main
+  group: release
   cancel-in-progress: false
 
 jobs:
   release:
-    name: Create release from conventional commits
+    name: Create Release
     runs-on: ubuntu-latest
+    timeout-minutes: 20
 
     steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # Checkout and Go setup (reusable composite action)
+      - name: Setup Go Environment
+        uses: ./.github/actions/setup-go
         with:
           fetch-depth: 0
 
-      - name: Setup Go
-        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version-file: go.mod
-          cache: true
+      # Validate before releasing
+      - name: Verify
+        run: |
+          go mod tidy
+          git diff --exit-code
+          go vet ./...
+          go test ./...
 
-      - name: Compute tag
-        id: tag
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GITHUB_SHA: ${{ github.sha }}
+      # Calculate next semantic version
+      - name: Determine next version
+        id: version
+        shell: bash
         run: |
           set -euo pipefail
 
-          PREVIOUS_TAG=$(git tag --list 'v[0-9]*.[0-9]*.[0-9]*' --sort=-version:refname | head -1)
-          if [ -z "$PREVIOUS_TAG" ]; then
-            MAJOR=0; MINOR=0; PATCH=0
-            COMMITS=$(git log --format=%B "$GITHUB_SHA")
+          LATEST_TAG=$(git tag --list 'v[0-9]*' --sort=-version:refname | head -n 1)
+
+          if [[ -z "$LATEST_TAG" ]]; then
+            BASE_MAJOR=0
+            BASE_MINOR=0
+            BASE_PATCH=0
+            RANGE="HEAD"
           else
-            if ! [[ "$PREVIOUS_TAG" =~ ^v([0-9]+)\.([0-9]+)\.([0-9]+)$ ]]; then
-              echo "::error::Previous tag '$PREVIOUS_TAG' is not a semantic version."
-              exit 1
-            fi
-            MAJOR=${BASH_REMATCH[1]}
-            MINOR=${BASH_REMATCH[2]}
-            PATCH=${BASH_REMATCH[3]}
-            COMMITS=$(git log --format=%B "${PREVIOUS_TAG}..${GITHUB_SHA}")
+            VERSION="${LATEST_TAG#v}"
+
+            IFS='.' read -r BASE_MAJOR BASE_MINOR BASE_PATCH <<< "$VERSION"
+
+            RANGE="${LATEST_TAG}..HEAD"
           fi
 
-          if [ -z "$COMMITS" ]; then
-            echo "No commits to evaluate."
-            echo "tag=" >> "$GITHUB_OUTPUT"
+          if ! git rev-list -n 1 HEAD >/dev/null 2>&1; then
+            echo "No commits found."
+            exit 1
+          fi
+
+          COMMITS=$(git log "$RANGE" --format='%s%n%b' 2>/dev/null || true)
+
+          if [[ -z "$COMMITS" ]]; then
+            echo "No new commits since the last release."
+            echo "release_needed=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
 
-          RELEASE_LEVEL=0
-          CONVENTIONAL_HEADER='^([a-z][a-z0-9-]*)(\([^)]+\))?(!)?:[[:space:]]'
-          BREAKING_FOOTER='^BREAKING( |-)CHANGE:'
-          while IFS= read -r LINE; do
-            if [[ "$LINE" =~ $CONVENTIONAL_HEADER ]]; then
-              TYPE=${BASH_REMATCH[1]}
-              BANG=${BASH_REMATCH[3]:-}
-              case "$TYPE" in
-                feat) BUMP=2 ;;
-                fix|perf) BUMP=1 ;;
-                *) BUMP=0 ;;
-              esac
-              if [ "$BANG" = "!" ]; then BUMP=3; fi
-              if (( BUMP > RELEASE_LEVEL )); then RELEASE_LEVEL=$BUMP; fi
-            elif [[ "$LINE" =~ $BREAKING_FOOTER ]]; then
-              RELEASE_LEVEL=3
+          MAJOR=false
+          MINOR=false
+
+          while IFS= read -r line; do
+            if [[ "$line" =~ ^[a-zA-Z]+(\([^)]+\))?!: ]] ||
+               [[ "$line" =~ ^BREAKING[[:space:]]CHANGE: ]]; then
+              MAJOR=true
+            elif [[ "$line" =~ ^feat(\([^)]+\))?: ]]; then
+              MINOR=true
             fi
-            if (( RELEASE_LEVEL == 3 )); then break; fi
           done <<< "$COMMITS"
 
-          if (( RELEASE_LEVEL == 0 )); then
-            echo "No releasable conventional commits found."
-            echo "tag=" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-
-          if (( RELEASE_LEVEL == 3 )); then
-            MAJOR=$((MAJOR + 1)); MINOR=0; PATCH=0
-          elif (( RELEASE_LEVEL == 2 )); then
-            MINOR=$((MINOR + 1)); PATCH=0
+          if [[ "$MAJOR" == true ]]; then
+            BASE_MAJOR=$((BASE_MAJOR + 1))
+            BASE_MINOR=0
+            BASE_PATCH=0
+          elif [[ "$MINOR" == true ]]; then
+            BASE_MINOR=$((BASE_MINOR + 1))
+            BASE_PATCH=0
           else
-            PATCH=$((PATCH + 1))
+            BASE_PATCH=$((BASE_PATCH + 1))
           fi
-          TAG="v${MAJOR}.${MINOR}.${PATCH}"
 
-          echo "Creating tag $TAG"
-          git tag "$TAG" "$GITHUB_SHA"
-          git push origin "$TAG"
+          VERSION="${BASE_MAJOR}.${BASE_MINOR}.${BASE_PATCH}"
+          TAG="v${VERSION}"
+
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "release_needed=true" >> "$GITHUB_OUTPUT"
 
+          echo "Next release: $TAG"
+
+      # Create and push annotated Git tag
+      - name: Create release tag
+        if: steps.version.outputs.release_needed == 'true'
+        env:
+          TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          set -euo pipefail
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git tag -a "$TAG" -m "Release $TAG"
+          git push origin "$TAG"
+
+      # Build and publish release
       - name: Run GoReleaser
-        if: steps.tag.outputs.tag != ''
+        if: steps.version.outputs.release_needed == 'true'
         uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
         with:
+          version: "~> v2"
           args: release --clean
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
