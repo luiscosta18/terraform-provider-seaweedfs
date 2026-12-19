@@ -26,20 +26,6 @@ jobs:
         with:
           fetch-depth: 0
           fetch-tags: true
-          persist-credentials: true
-
-      # Verify reusable composite action exists.
-      - name: Verify reusable action exists
-        shell: bash
-        run: |
-          set -euo pipefail
-
-          echo "Branch: $GITHUB_REF"
-          echo "Commit: $GITHUB_SHA"
-          echo "Workspace: $GITHUB_WORKSPACE"
-
-          git ls-tree -r HEAD .github/actions/
-          test -f .github/actions/setup-go/action.yml
 
       # Setup Go using reusable composite action.
       - name: Setup Go Environment
